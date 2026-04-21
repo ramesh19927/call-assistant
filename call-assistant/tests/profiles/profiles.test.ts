@@ -1,5 +1,6 @@
 import { test, expect, beforeEach } from "vitest";
 import { createProfile, listProfiles, getProfile, updateProfile, deleteProfile, setActiveProfile, getActiveProfileId } from "~/lib/profiles/profiles";
+import { defaultPromptFor } from "~/lib/profiles/types";
 
 test("createProfile persists, listProfiles returns it, getProfile finds it", async () => {
   const p = await createProfile({ name: "Interview-Acme", type: "interview" });
@@ -37,4 +38,11 @@ test("active profile is persistable and defaults to undefined", async () => {
   const p = await createProfile({ name: "X", type: "general" });
   await setActiveProfile(p.id);
   expect(await getActiveProfileId()).toBe(p.id);
+});
+
+test("solution_architect is a valid type with its own default prompt", async () => {
+  const p = await createProfile({ name: "SA-1", type: "solution_architect" });
+  expect(p.type).toBe("solution_architect");
+  expect(defaultPromptFor("solution_architect")).toContain("Solution Architect");
+  expect(defaultPromptFor("solution_architect")).toContain("Lead with the answer");
 });

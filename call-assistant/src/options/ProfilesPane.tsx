@@ -8,7 +8,7 @@ export function ProfilesPane() {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
-  const [type, setType] = useState<ProfileType>("interview");
+  const [type, setType] = useState<ProfileType>("solution_architect");
   const [expanded, setExpanded] = useState<string | null>(null);
 
   async function refresh() { setProfiles(await listProfiles()); }
@@ -58,6 +58,7 @@ export function ProfilesPane() {
           <label>
             Type
             <select value={type} onInput={(e) => setType((e.target as HTMLSelectElement).value as ProfileType)}>
+              <option value="solution_architect">solution_architect</option>
               <option value="interview">interview</option>
               <option value="general">general</option>
             </select>

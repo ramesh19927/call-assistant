@@ -1,11 +1,9 @@
 {
   "name": "call-assistant",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
+  "description": "Real-time AI assistance for web video calls.",
+  "private": true,
+  "scripts": {},
   "keywords": [],
   "author": "",
   "license": "ISC",

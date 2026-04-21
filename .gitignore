@@ -1,0 +1,15 @@
+# Claude Code local state
+.claude/
+
+# Superpowers brainstorming session artifacts
+.superpowers/
+
+# OS / editor
+.DS_Store
+*.swp
+
+# Node / build artifacts (for when we start coding)
+node_modules/
+dist/
+.vite/
+*.log

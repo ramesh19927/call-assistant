@@ -2,12 +2,14 @@ import { useEffect, useState } from "preact/hooks";
 import { createProfile, deleteProfile, listProfiles, updateProfile } from "~/lib/profiles/profiles";
 import type { Profile, ProfileType } from "~/lib/profiles/types";
 import { pickFolder } from "~/lib/folder/handle";
+import { TestRetrievalPanel } from "./TestRetrievalPanel";
 
 export function ProfilesPane() {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [type, setType] = useState<ProfileType>("interview");
+  const [expanded, setExpanded] = useState<string | null>(null);
 
   async function refresh() { setProfiles(await listProfiles()); }
   useEffect(() => { refresh(); }, []);
@@ -67,16 +69,22 @@ export function ProfilesPane() {
 
       <ul class="list">
         {profiles.map((p) => (
-          <li key={p.id}>
-            <input
-              value={p.name}
-              onBlur={(e) => onRename(p, (e.target as HTMLInputElement).value)}
-              aria-label={`name of ${p.name}`}
-            />
-            <span class="muted">{p.type}</span>
-            <button onClick={() => onPickFolder(p)}>Pick folder</button>
-            <button class="danger" onClick={() => onDelete(p)}>Delete</button>
-          </li>
+          <>
+            <li key={p.id}>
+              <input
+                value={p.name}
+                onBlur={(e) => onRename(p, (e.target as HTMLInputElement).value)}
+                aria-label={`name of ${p.name}`}
+              />
+              <span class="muted">{p.type}</span>
+              <button onClick={() => onPickFolder(p)}>Pick folder</button>
+              <button class="danger" onClick={() => onDelete(p)}>Delete</button>
+              <button onClick={() => setExpanded(expanded === p.id ? null : p.id)}>
+                {expanded === p.id ? "Hide" : "Test"}
+              </button>
+            </li>
+            {expanded === p.id && <TestRetrievalPanel profileId={p.id} />}
+          </>
         ))}
       </ul>
     </div>

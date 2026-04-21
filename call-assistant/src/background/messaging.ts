@@ -1,4 +1,5 @@
 import { Orchestrator } from "./orchestrator";
+import { startCapture, stopCapture } from "./offscreenManager";
 
 let current: Orchestrator | null = null;
 
@@ -16,10 +17,18 @@ async function handle(msg: any, sender: chrome.runtime.MessageSender, reply: (r:
     current.on("answer", (e) => broadcast(tabId, { type: "answer-event", event: e }));
     current.on("transcript", (t) => broadcast(tabId, { type: "transcript", speaker: t.speaker, text: t.text, isFinal: t.isFinal }));
     await current.startCall(msg.platform ?? "");
+    if (tabId !== undefined) {
+      try {
+        await startCapture(tabId);
+      } catch (e) {
+        broadcast(tabId, { type: "status", state: "error", message: (e as Error).message });
+      }
+    }
     reply({ ok: true });
     return;
   }
   if (msg?.type === "call-ended") {
+    await stopCapture().catch(console.error);
     current?.endCall();
     current = null;
     reply({ ok: true });

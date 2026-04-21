@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Real-time AI assistance for web video calls.",
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "tabCapture", "offscreen", "scripting", "activeTab"],
+  "permissions": ["storage", "tabCapture", "offscreen", "scripting", "activeTab", "tabs"],
   "host_permissions": [
     "https://meet.google.com/*",
     "https://*.zoom.us/*",

@@ -1,3 +1,5 @@
+import { installMessagingBridge } from "./messaging";
+
 console.log("[call-assistant] service worker booted");
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -7,3 +9,5 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.action.onClicked.addListener(() => {
   chrome.runtime.openOptionsPage();
 });
+
+installMessagingBridge();

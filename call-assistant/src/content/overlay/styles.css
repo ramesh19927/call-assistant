@@ -1,0 +1,20 @@
+:host { all: initial; }
+#root {
+  position: fixed; bottom: 16px; right: 16px;
+  width: 380px; max-height: 520px;
+  background: #0f1220; color: #e8e8f0;
+  border: 1px solid #2a3050; border-radius: 12px;
+  box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+  font-family: system-ui, sans-serif; font-size: 13px;
+  z-index: 2147483647; overflow: hidden;
+}
+.title { padding: 10px 14px; border-bottom: 1px solid #2a3050; display: flex; justify-content: space-between; cursor: move; background: #141830; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+.dot.green { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+.dot.amber { background: #ff9800; }
+.dot.red { background: #ef4444; }
+.dot.muted { background: #666; }
+.card { padding: 12px 14px; background: #13182b; border-left: 3px solid #ff9800; margin: 10px; border-radius: 6px; white-space: pre-wrap; }
+.transcript { padding: 8px 14px; font-size: 11px; color: #b8c0d8; border-bottom: 1px solid #2a3050; }
+.muted { color: #888; }
+button { background: #2a3050; color: #e8e8f0; border: 0; border-radius: 4px; padding: 4px 10px; font-size: 11px; cursor: pointer; margin-right: 6px; }

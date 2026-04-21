@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { KeysPane } from "./KeysPane";
+import { ProfilesPane } from "./ProfilesPane";
 
 type Tab = "keys" | "profiles";
 
@@ -13,7 +14,7 @@ export function App() {
       </nav>
       <main>
         {tab === "keys" && <KeysPane />}
-        {tab === "profiles" && <div>Profiles pane — coming next task</div>}
+        {tab === "profiles" && <ProfilesPane />}
       </main>
     </div>
   );

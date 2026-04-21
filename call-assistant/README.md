@@ -1,14 +1,27 @@
 # Call Assistant (Chrome Extension)
 
-Real-time assistant for web video calls. See `docs/superpowers/specs/2026-04-20-realtime-call-assistant-extension-design.md` for the full design.
+Real-time assistant for web video calls. See `docs/superpowers/specs/2026-04-20-realtime-call-assistant-extension-design.md` for design.
 
 ## Dev
 
 ```bash
 pnpm install
-pnpm dev       # Vite + crxjs, hot-reload
-pnpm test      # Vitest
-pnpm build     # production bundle to dist/
+pnpm dev          # Vite + crxjs with hot reload
+pnpm test         # Vitest
+pnpm test --run   # one-shot (CI mode)
+pnpm build        # dist/
 ```
 
-Then in Chrome: chrome://extensions → Developer mode → Load unpacked → select `dist/`.
+Load unpacked: Chrome → `chrome://extensions` → Developer mode → Load unpacked → `dist/`.
+
+## What's in Plan 1
+
+- Options page (keys + profiles + folder picker + test-retrieval panel)
+- Typed storage wrappers (`chrome.storage.local` + IndexedDB)
+- Folder indexing (walk → parse → chunk → BM25) — no audio yet
+
+Plan 2 will add live audio capture, Deepgram transcription, and the overlay.
+
+## Manual smoke test
+
+See `docs/manual-smoke.md`.

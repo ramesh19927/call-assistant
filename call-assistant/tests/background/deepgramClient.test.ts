@@ -4,13 +4,14 @@ import { openDeepgram, type Transcript } from "~/background/deepgramClient";
 class MockWS {
   static last: MockWS;
   url: string;
+  protocols: string | string[] | undefined;
   onopen?: () => void;
   onmessage?: (e: { data: string }) => void;
   onclose?: () => void;
   onerror?: () => void;
   sent: any[] = [];
   readyState = 0;
-  constructor(url: string) { this.url = url; MockWS.last = this; setTimeout(() => { this.readyState = 1; this.onopen?.(); }, 0); }
+  constructor(url: string, protocols?: string | string[]) { this.url = url; this.protocols = protocols; MockWS.last = this; setTimeout(() => { this.readyState = 1; this.onopen?.(); }, 0); }
   send(x: any) { this.sent.push(x); }
   close() { this.readyState = 3; this.onclose?.(); }
 }
@@ -20,10 +21,11 @@ beforeEach(() => {
   (globalThis as any).chrome = { storage: { local: { get: async () => ({ apiKeys: { deepgram: "dg-test" } }) } } };
 });
 
-test("opens a WS with multichannel url and api key", async () => {
+test("opens a WS with multichannel url and passes the api key via subprotocol", async () => {
   const client = await openDeepgram({ onTranscript: () => {} });
   expect(MockWS.last.url).toMatch(/multichannel=true/);
-  expect(MockWS.last.url).toMatch(/token=dg-test/);
+  expect(MockWS.last.url).not.toMatch(/token=/);
+  expect(MockWS.last.protocols).toEqual(["token", "dg-test"]);
   client.close();
 });
 

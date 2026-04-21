@@ -13,8 +13,8 @@ export async function openDeepgram({ onTranscript, onClose, onError }: {
 }): Promise<DeepgramClient> {
   const keys = await getApiKeys();
   if (!keys.deepgram) throw new Error("No Deepgram API key configured");
-  const url = `${BASE}?${QUERY}&token=${encodeURIComponent(keys.deepgram)}`;
-  const ws = new WebSocket(url);
+  const url = `${BASE}?${QUERY}`;
+  const ws = new WebSocket(url, ["token", keys.deepgram]);
 
   ws.onmessage = (e) => {
     try {

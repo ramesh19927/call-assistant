@@ -20,8 +20,14 @@ Load unpacked: Chrome → `chrome://extensions` → Developer mode → Load unpa
 - Typed storage wrappers (`chrome.storage.local` + IndexedDB)
 - Folder indexing (walk → parse → chunk → BM25) — no audio yet
 
-Plan 2 will add live audio capture, Deepgram transcription, and the overlay.
+## What's in Plan 2
+
+- Call detection on Meet, Zoom web, Teams web
+- Stereo audio capture + Deepgram multichannel STT
+- Haiku classifier + Sonnet answer pipeline with web_search fallback (max 2, 8 s cap)
+- Floating Shadow-DOM overlay with streaming answer, hotkey, history
+- Solution Architect profile as default
 
 ## Manual smoke test
 
-See `docs/manual-smoke.md`.
+See `docs/manual-smoke.md` (Plan 1) and `docs/manual-smoke-plan-2.md` (Plan 2).

@@ -34,11 +34,24 @@ export async function parseFile(file: File): Promise<ParsedFile | undefined> {
 
 async function parsePdf(buf: ArrayBuffer): Promise<string> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  // Disable worker to avoid worker resolution issues; fall back to main thread
-  const doc = await (pdfjs as any).getDocument({
-    data: buf,
-    disableWorker: true
-  }).promise;
+  const options: any = { data: buf };
+
+  const isTest = typeof process !== "undefined" && (process as any).env?.VITEST === "true";
+  if (isTest) {
+    // Vitest: use Node's file-URL resolver to load the worker module on the main thread.
+    const { fileURLToPath } = await import("node:url");
+    const { createRequire } = await import("node:module");
+    const require = createRequire(import.meta.url);
+    const workerPath = require.resolve("pdfjs-dist/legacy/build/pdf.worker.mjs");
+    (pdfjs as any).GlobalWorkerOptions.workerSrc = "file://" + workerPath;
+    options.disableWorker = true;
+  } else {
+    // Browser: use the bundled worker asset.
+    const workerUrl = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
+    (pdfjs as any).GlobalWorkerOptions.workerSrc = workerUrl;
+  }
+
+  const doc = await (pdfjs as any).getDocument(options).promise;
   let out = "";
   for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i);

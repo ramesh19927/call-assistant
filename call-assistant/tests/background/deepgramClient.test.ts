@@ -7,35 +7,69 @@ class MockWS {
   protocols: string | string[] | undefined;
   onopen?: () => void;
   onmessage?: (e: { data: string }) => void;
-  onclose?: () => void;
-  onerror?: () => void;
+  onclose?: ((ev: CloseEvent) => void) | (() => void);
+  onerror?: (e: unknown) => void;
   sent: any[] = [];
   readyState = 0;
-  constructor(url: string, protocols?: string | string[]) { this.url = url; this.protocols = protocols; MockWS.last = this; setTimeout(() => { this.readyState = 1; this.onopen?.(); }, 0); }
+  constructor(url: string, protocols?: string | string[]) {
+    this.url = url; this.protocols = protocols; MockWS.last = this;
+    setTimeout(() => { this.readyState = 1; this.onopen?.(); }, 0);
+  }
   send(x: any) { this.sent.push(x); }
-  close() { this.readyState = 3; this.onclose?.(); }
+  close() { this.readyState = 3; (this.onclose as any)?.({ code: 1000 }); }
 }
 
 beforeEach(() => {
   (globalThis as any).WebSocket = MockWS;
   (globalThis as any).chrome = { storage: { local: { get: async () => ({ apiKeys: { deepgram: "dg-test" } }) } } };
+  vi.stubGlobal("fetch", async () => ({ ok: true, status: 200 }));
 });
 
-test("opens a WS with multichannel url and passes the api key via subprotocol", async () => {
+test("opens WS with diarize=true and subprotocol auth", async () => {
   const client = await openDeepgram({ onTranscript: () => {} });
-  expect(MockWS.last.url).toMatch(/multichannel=true/);
-  expect(MockWS.last.url).not.toMatch(/token=/);
+  expect(MockWS.last.url).toMatch(/diarize=true/);
+  expect(MockWS.last.url).toMatch(/nova-2-meeting/);
   expect(MockWS.last.protocols).toEqual(["token", "dg-test"]);
   client.close();
 });
 
-test("emits transcripts for channel 0 and 1 as 'other'/'me'", async () => {
+test("emits final transcript as 'other' when no diarization data", async () => {
   const transcripts: Transcript[] = [];
   const client = await openDeepgram({ onTranscript: (t) => transcripts.push(t) });
   await new Promise((r) => setTimeout(r, 5));
-  MockWS.last.onmessage!({ data: JSON.stringify({ channel_index: [0, 2], is_final: true, channel: { alternatives: [{ transcript: "hello" }] } }) });
-  MockWS.last.onmessage!({ data: JSON.stringify({ channel_index: [1, 2], is_final: true, channel: { alternatives: [{ transcript: "hi" }] } }) });
-  expect(transcripts.map((t) => ({ s: t.speaker, t: t.text }))).toEqual([{ s: "other", t: "hello" }, { s: "me", t: "hi" }]);
+  MockWS.last.onmessage!({ data: JSON.stringify({ is_final: true, channel: { alternatives: [{ transcript: "hello there", words: [] }] } }) });
+  expect(transcripts[0]).toMatchObject({ speaker: "other", text: "hello there", isFinal: true });
+  client.close();
+});
+
+test("splits diarized words into per-speaker segments", async () => {
+  const transcripts: Transcript[] = [];
+  const client = await openDeepgram({ onTranscript: (t) => transcripts.push(t) });
+  await new Promise((r) => setTimeout(r, 5));
+  MockWS.last.onmessage!({ data: JSON.stringify({
+    is_final: true,
+    channel: { alternatives: [{
+      transcript: "hi how are you",
+      words: [
+        { word: "hi", speaker: 0 },
+        { word: "how", speaker: 1 },
+        { word: "are", speaker: 1 },
+        { word: "you", speaker: 1 },
+      ],
+    }] },
+  }) });
+  expect(transcripts).toHaveLength(2);
+  expect(transcripts[0]).toMatchObject({ speaker: "other", text: "hi" });
+  expect(transcripts[1]).toMatchObject({ speaker: "me", text: "how are you" });
+  client.close();
+});
+
+test("emits interim as 'other' without speaker split", async () => {
+  const transcripts: Transcript[] = [];
+  const client = await openDeepgram({ onTranscript: (t) => transcripts.push(t) });
+  await new Promise((r) => setTimeout(r, 5));
+  MockWS.last.onmessage!({ data: JSON.stringify({ is_final: false, channel: { alternatives: [{ transcript: "typing..." }] } }) });
+  expect(transcripts[0]).toMatchObject({ speaker: "other", isFinal: false });
   client.close();
 });
 

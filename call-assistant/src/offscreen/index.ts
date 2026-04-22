@@ -1,7 +1,10 @@
+import { openDeepgram, type DeepgramClient } from "~/background/deepgramClient";
+
 let ctx: AudioContext | null = null;
 let tabStream: MediaStream | null = null;
 let micStream: MediaStream | null = null;
 let sinkAudio: HTMLAudioElement | null = null;
+let dg: DeepgramClient | null = null;
 
 chrome.runtime.onMessage.addListener((msg, _s, reply) => {
   (async () => {
@@ -15,12 +18,17 @@ chrome.runtime.onMessage.addListener((msg, _s, reply) => {
 });
 
 async function start(streamId: string) {
+  dg = await openDeepgram({
+    onTranscript: (t) => chrome.runtime.sendMessage({ type: "offscreen-transcript", transcript: t }).catch(() => {}),
+    onClose: () => { dg = null; },
+    onError: (e) => console.error("[offscreen] Deepgram error", e),
+  });
+
   tabStream = await (navigator.mediaDevices as any).getUserMedia({
     audio: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: streamId } },
   });
   micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
-  // Re-route tab audio to speakers so the user still hears the call.
   sinkAudio = new Audio();
   sinkAudio.srcObject = tabStream;
   void sinkAudio.play();
@@ -34,12 +42,12 @@ async function start(streamId: string) {
   tabSrc.connect(node, 0, 0);
   micSrc.connect(node, 0, 1);
 
-  node.port.onmessage = (ev) => {
-    chrome.runtime.sendMessage({ type: "offscreen-pcm", buffer: ev.data });
-  };
+  node.port.onmessage = (ev) => { dg?.sendPcm(ev.data); };
 }
 
 function stop() {
+  dg?.close();
+  dg = null;
   tabStream?.getTracks().forEach((t) => t.stop());
   micStream?.getTracks().forEach((t) => t.stop());
   if (sinkAudio) { sinkAudio.pause(); sinkAudio.srcObject = null; sinkAudio = null; }

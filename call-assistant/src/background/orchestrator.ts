@@ -1,4 +1,4 @@
-import { openDeepgram, type Transcript, type DeepgramClient } from "./deepgramClient";
+import type { Transcript } from "./deepgramClient";
 import { isQuestionForUser } from "./classifier";
 import { answerForActiveProfile } from "./answerOrchestrator";
 import type { AnswerEvent } from "./answerPipeline";
@@ -6,7 +6,6 @@ import type { AnswerEvent } from "./answerPipeline";
 type Listener<T> = (payload: T) => void;
 
 export class Orchestrator {
-  private dg: DeepgramClient | null = null;
   private lastAutoAnswerAt = 0;
   private readonly transcriptLog: Array<{ speaker: "other" | "me"; text: string }> = [];
   private readonly answerListeners: Listener<AnswerEvent>[] = [];
@@ -17,21 +16,15 @@ export class Orchestrator {
   async startCall(_platform: string): Promise<void> {
     this.transcriptLog.length = 0;
     this.lastAutoAnswerAt = 0;
-    this.dg = await openDeepgram({ onTranscript: (t) => this.handleTranscript(t) });
   }
 
-  endCall(): void {
-    this.dg?.close();
-    this.dg = null;
-  }
+  endCall(): void {}
 
   handleTranscript(t: Transcript): void {
     this.transcriptListeners.forEach((l) => l(t));
     if (t.isFinal) this.transcriptLog.push({ speaker: t.speaker, text: t.text });
     if (!t.isFinal || t.speaker !== "other") return;
 
-    const words = t.text.trim().split(/\s+/).filter(Boolean);
-    if (words.length < 5) return;
     if (Date.now() - this.lastAutoAnswerAt < this.RATE_LIMIT_MS) return;
 
     const job = (async () => {
@@ -45,8 +38,10 @@ export class Orchestrator {
   }
 
   handleHotkey(): void {
-    const lastOther = [...this.transcriptLog].reverse().find((l) => l.speaker === "other");
-    const question = lastOther?.text ?? "(no recent audio)";
+    const log = this.transcriptLog;
+    const lastOther = [...log].reverse().find((l) => l.speaker === "other");
+    const lastAny = log[log.length - 1];
+    const question = (lastOther ?? lastAny)?.text ?? "(no recent audio)";
     this.lastAutoAnswerAt = Date.now();
     this.pending.push(this.runAnswer(question));
   }
@@ -75,5 +70,4 @@ export class Orchestrator {
     }
   }
 
-  pushPcm(buf: ArrayBuffer): void { this.dg?.sendPcm(buf); }
 }

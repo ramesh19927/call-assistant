@@ -29,7 +29,7 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["src/offscreen/pcm-worklet.ts"],
+      "resources": ["src/offscreen/pcm-worklet.ts", "src/content/pcm-worklet.js"],
       "matches": ["<all_urls>"]
     }
   ]

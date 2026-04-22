@@ -25,3 +25,19 @@ test("copy button writes the answer to clipboard", () => {
   fireEvent.click(screen.getByRole("button", { name: /copy/i }));
   expect(writeText).toHaveBeenCalledWith("the answer");
 });
+
+test("Answer Last Question button calls onAnswer", () => {
+  const onAnswer = vi.fn();
+  render(<Overlay onAnswer={onAnswer} />);
+  fireEvent.click(screen.getByRole("button", { name: /answer last question/i }));
+  expect(onAnswer).toHaveBeenCalled();
+});
+
+test("transcript log shows speaker labels", () => {
+  render(<Overlay transcriptLog={[
+    { speaker: "other", text: "Can you explain your experience?" },
+    { speaker: "me", text: "Sure, I have 5 years..." },
+  ]} />);
+  expect(screen.getByText(/can you explain/i)).toBeTruthy();
+  expect(screen.getByText(/5 years/i)).toBeTruthy();
+});

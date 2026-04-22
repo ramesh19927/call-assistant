@@ -4,7 +4,7 @@ export interface Transcript { speaker: "other" | "me"; text: string; isFinal: bo
 export interface DeepgramClient { sendPcm(buf: ArrayBuffer): void; close(): void }
 
 const BASE = "wss://api.deepgram.com/v1/listen";
-const QUERY = "encoding=linear16&sample_rate=16000&channels=2&multichannel=true&model=nova-3&interim_results=true&endpointing=300";
+const PARAMS = "encoding=linear16&sample_rate=16000&channels=1&diarize=true&model=nova-2-meeting&interim_results=true&endpointing=300";
 
 export async function openDeepgram({ onTranscript, onClose, onError }: {
   onTranscript: (t: Transcript) => void;
@@ -13,23 +13,54 @@ export async function openDeepgram({ onTranscript, onClose, onError }: {
 }): Promise<DeepgramClient> {
   const keys = await getApiKeys();
   if (!keys.deepgram) throw new Error("No Deepgram API key configured");
-  const url = `${BASE}?${QUERY}`;
+
+  const url = `${BASE}?${PARAMS}`;
   const ws = new WebSocket(url, ["token", keys.deepgram]);
 
   ws.onmessage = (e) => {
     try {
       const data = JSON.parse((e as MessageEvent).data);
-      const channelIdx: number | undefined = data.channel_index?.[0];
-      const text: string | undefined = data.channel?.alternatives?.[0]?.transcript;
-      if (typeof text !== "string" || !text || channelIdx === undefined) return;
-      onTranscript({ speaker: channelIdx === 0 ? "other" : "me", text, isFinal: Boolean(data.is_final) });
+      const alt = data.channel?.alternatives?.[0];
+      const text: string = alt?.transcript ?? "";
+      if (!text) return;
+
+      if (data.is_final) {
+        const words: Array<{ word: string; speaker?: number }> = alt?.words ?? [];
+        const hasDiarization = words.length > 0 && words[0].speaker !== undefined;
+
+        if (hasDiarization) {
+          // Emit one event per speaker segment
+          let curSpeaker = words[0]!.speaker ?? 0;
+          let buf: string[] = [];
+          const flush = () => {
+            if (buf.length > 0) {
+              onTranscript({ speaker: curSpeaker === 0 ? "other" : "me", text: buf.join(" "), isFinal: true });
+              buf = [];
+            }
+          };
+          for (const w of words) {
+            const sp = w.speaker ?? 0;
+            if (sp !== curSpeaker) { flush(); curSpeaker = sp; }
+            buf.push(w.word);
+          }
+          flush();
+        } else {
+          onTranscript({ speaker: "other", text, isFinal: true });
+        }
+      } else {
+        onTranscript({ speaker: "other", text, isFinal: false });
+      }
     } catch {}
   };
-  ws.onclose = () => onClose?.();
-  ws.onerror = (e) => onError?.(e);
 
   await new Promise<void>((resolve, reject) => {
-    ws.onopen = () => resolve();
+    ws.onopen = () => {
+      ws.onclose = () => onClose?.();
+      ws.onerror = (ev) => onError?.(ev);
+      resolve();
+    };
+    ws.onerror = (ev) => { onError?.(ev); reject(new Error("Deepgram WebSocket error")); };
+    ws.onclose = (ev) => { onClose?.(); reject(new Error(`Deepgram closed before open (code ${(ev as CloseEvent).code})`)); };
     setTimeout(() => reject(new Error("Deepgram connection timeout")), 5000);
   });
 

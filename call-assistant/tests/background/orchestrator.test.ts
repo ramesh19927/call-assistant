@@ -1,6 +1,5 @@
 import { test, expect, vi, beforeEach } from "vitest";
 import { Orchestrator } from "~/background/orchestrator";
-import * as dg from "~/background/deepgramClient";
 import * as cls from "~/background/classifier";
 import * as ao from "~/background/answerOrchestrator";
 import type { AnswerEvent } from "~/background/answerPipeline";
@@ -9,15 +8,12 @@ async function* gen(...events: AnswerEvent[]) { for (const e of events) yield e;
 
 beforeEach(() => { vi.resetAllMocks(); });
 
-test("startCall opens deepgram", async () => {
-  const dgSpy = vi.spyOn(dg, "openDeepgram").mockResolvedValue({ sendPcm: () => {}, close: () => {} } as any);
+test("startCall resets state (Deepgram now lives in offscreen doc)", async () => {
   const orch = new Orchestrator();
-  await orch.startCall("meet");
-  expect(dgSpy).toHaveBeenCalled();
+  await orch.startCall("meet"); // should not throw; no Deepgram call from SW
 });
 
 test("final other-speaker transcript >=5 words triggers classifier", async () => {
-  vi.spyOn(dg, "openDeepgram").mockResolvedValue({ sendPcm: () => {}, close: () => {} } as any);
   const clsSpy = vi.spyOn(cls, "isQuestionForUser").mockResolvedValue(false);
   const orch = new Orchestrator();
   await orch.startCall("meet");
@@ -27,7 +23,6 @@ test("final other-speaker transcript >=5 words triggers classifier", async () =>
 });
 
 test("classifier-positive triggers answer pipeline", async () => {
-  vi.spyOn(dg, "openDeepgram").mockResolvedValue({ sendPcm: () => {}, close: () => {} } as any);
   vi.spyOn(cls, "isQuestionForUser").mockResolvedValue(true);
   const answerSpy = vi.spyOn(ao, "answerForActiveProfile").mockReturnValue(gen({ type: "complete" }));
   const orch = new Orchestrator();
@@ -41,7 +36,6 @@ test("classifier-positive triggers answer pipeline", async () => {
 });
 
 test("rate limit: two questions within 8s fire answer only once", async () => {
-  vi.spyOn(dg, "openDeepgram").mockResolvedValue({ sendPcm: () => {}, close: () => {} } as any);
   vi.spyOn(cls, "isQuestionForUser").mockResolvedValue(true);
   const answerSpy = vi.spyOn(ao, "answerForActiveProfile").mockReturnValue(gen({ type: "complete" }));
   const orch = new Orchestrator();
@@ -54,7 +48,6 @@ test("rate limit: two questions within 8s fire answer only once", async () => {
 });
 
 test("hotkey bypasses classifier and rate limit", async () => {
-  vi.spyOn(dg, "openDeepgram").mockResolvedValue({ sendPcm: () => {}, close: () => {} } as any);
   const answerSpy = vi.spyOn(ao, "answerForActiveProfile").mockReturnValue(gen({ type: "complete" }));
   const orch = new Orchestrator();
   await orch.startCall("meet");

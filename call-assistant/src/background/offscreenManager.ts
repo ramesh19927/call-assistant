@@ -24,7 +24,8 @@ async function ensureDocument(): Promise<void> {
 }
 
 async function sendCmd(cmd: "start" | "stop", streamId?: string): Promise<void> {
-  await chrome.runtime.sendMessage({ type: "offscreen-cmd", cmd, streamId });
+  const r = await chrome.runtime.sendMessage({ type: "offscreen-cmd", cmd, streamId });
+  if (r?.ok === false) throw new Error(r.error ?? "offscreen command failed");
 }
 
 export async function startCapture(tabId: number): Promise<void> {

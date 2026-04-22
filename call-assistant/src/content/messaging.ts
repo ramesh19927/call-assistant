@@ -4,7 +4,9 @@ import type { AnswerEvent } from "~/background/answerPipeline";
 export type FromContent =
   | { type: "call-started"; platform: Platform }
   | { type: "call-ended" }
-  | { type: "hotkey-pressed" };
+  | { type: "hotkey-pressed" }
+  | { type: "content-transcript"; speaker: "other" | "me"; text: string; isFinal: boolean }
+  | { type: "direct-answer"; question: string; context: string };
 
 export type FromBackground =
   | { type: "transcript"; speaker: "other" | "me"; text: string; isFinal: boolean }

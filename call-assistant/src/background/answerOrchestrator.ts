@@ -2,6 +2,8 @@ import { getActiveProfileId, getProfile } from "~/lib/profiles/profiles";
 import { refreshAndSearch } from "./indexService";
 import { runAnswer, type AnswerEvent } from "./answerPipeline";
 import { getItem } from "~/lib/storage/chromeStorage";
+import { getHandle } from "~/lib/storage/db";
+import { buildPinnedContext } from "~/lib/folder/pinned";
 
 export async function* answerForActiveProfile(input: { recentTranscript: string; question: string; signal?: AbortSignal }): AsyncGenerator<AnswerEvent, void, unknown> {
   const id = await getActiveProfileId();
@@ -15,10 +17,12 @@ export async function* answerForActiveProfile(input: { recentTranscript: string;
   const { search } = await refreshAndSearch(profile.id);
   const query = `${input.recentTranscript}\n${input.question}`.slice(-1000);
   const chunks = await search(query, 8);
+  const handle = profile.pinnedFilePaths.length > 0 ? await getHandle(profile.id) : undefined;
+  const pinnedContent = handle ? await buildPinnedContext(handle, profile.pinnedFilePaths) : "";
 
   yield* runAnswer({
     profile,
-    pinnedContent: "",
+    pinnedContent,
     recentTranscript: input.recentTranscript,
     retrievedChunks: chunks.map((c) => ({ source: c.source, text: c.text, score: c.score })),
     question: input.question,

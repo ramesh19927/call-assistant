@@ -3,6 +3,7 @@ import {
   appendAnswerDelta,
   archiveAnswer,
   resetOverlayState,
+  setStatus,
 } from "~/content/overlay/controller";
 import { getOverlayRoot, unmountOverlay } from "~/content/overlay/mount";
 
@@ -30,4 +31,11 @@ test("the next answer replaces the visible completed answer instead of appending
   const card = getOverlayRoot()?.querySelector(".card");
   expect(card?.textContent).toContain("Second answer.");
   expect(card?.textContent).not.toContain("First answer.");
+});
+
+test("idle empty state does not keep the overlay mounted", () => {
+  setStatus("idle");
+  resetOverlayState("idle");
+
+  expect(getOverlayRoot()).toBeNull();
 });

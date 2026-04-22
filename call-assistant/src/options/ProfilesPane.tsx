@@ -1,5 +1,12 @@
 import { useEffect, useState } from "preact/hooks";
-import { createProfile, deleteProfile, listProfiles, updateProfile } from "~/lib/profiles/profiles";
+import {
+  createProfile,
+  deleteProfile,
+  getActiveProfileId,
+  listProfiles,
+  setActiveProfile,
+  updateProfile,
+} from "~/lib/profiles/profiles";
 import type { Profile, ProfileType } from "~/lib/profiles/types";
 import { pickFolder } from "~/lib/folder/handle";
 import { TestRetrievalPanel } from "./TestRetrievalPanel";
@@ -10,8 +17,19 @@ export function ProfilesPane() {
   const [name, setName] = useState("");
   const [type, setType] = useState<ProfileType>("solution_architect");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
 
-  async function refresh() { setProfiles(await listProfiles()); }
+  async function refresh() {
+    const nextProfiles = await listProfiles();
+    let nextActiveId = await getActiveProfileId();
+    if (nextActiveId && !nextProfiles.some((profile) => profile.id === nextActiveId)) nextActiveId = undefined;
+    if (!nextActiveId && nextProfiles[0]) {
+      nextActiveId = nextProfiles[0].id;
+      await setActiveProfile(nextActiveId);
+    }
+    setProfiles(nextProfiles);
+    setActiveId(nextActiveId ?? null);
+  }
   useEffect(() => { refresh(); }, []);
 
   async function onCreate(e: Event) {
@@ -35,11 +53,28 @@ export function ProfilesPane() {
 
   async function onDelete(p: Profile) {
     await deleteProfile(p.id);
+    if (expanded === p.id) setExpanded(null);
     await refresh();
   }
 
   async function onRename(p: Profile, newName: string) {
     await updateProfile(p.id, { name: newName });
+    await refresh();
+  }
+
+  async function onSetActive(id: string) {
+    await setActiveProfile(id);
+    setActiveId(id);
+  }
+
+  async function onUpdatePinnedFiles(p: Profile, text: string) {
+    const pinnedFilePaths = Array.from(new Set(
+      text
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean),
+    ));
+    await updateProfile(p.id, { pinnedFilePaths });
     await refresh();
   }
 
@@ -70,22 +105,50 @@ export function ProfilesPane() {
 
       <ul class="list">
         {profiles.map((p) => (
-          <>
-            <li key={p.id}>
-              <input
-                value={p.name}
-                onBlur={(e) => onRename(p, (e.target as HTMLInputElement).value)}
-                aria-label={`name of ${p.name}`}
-              />
-              <span class="muted">{p.type}</span>
-              <button onClick={() => onPickFolder(p)}>Pick folder</button>
-              <button class="danger" onClick={() => onDelete(p)}>Delete</button>
-              <button onClick={() => setExpanded(expanded === p.id ? null : p.id)}>
-                {expanded === p.id ? "Hide" : "Test"}
-              </button>
-            </li>
-            {expanded === p.id && <TestRetrievalPanel profileId={p.id} />}
-          </>
+          <li key={p.id} class="profile-item">
+            <div class="profile-row">
+              <div class="profile-main">
+                <label class="active-toggle">
+                  <input
+                    type="radio"
+                    name="active-profile"
+                    checked={activeId === p.id}
+                    onChange={() => onSetActive(p.id)}
+                    aria-label={`Set ${p.name} as active profile`}
+                  />
+                  Active
+                </label>
+                <input
+                  value={p.name}
+                  onBlur={(e) => onRename(p, (e.target as HTMLInputElement).value)}
+                  aria-label={`name of ${p.name}`}
+                />
+                <span class="muted">{p.type}</span>
+              </div>
+              <div class="profile-actions">
+                <button onClick={() => onPickFolder(p)}>Pick folder</button>
+                <button onClick={() => setExpanded(expanded === p.id ? null : p.id)}>
+                  {expanded === p.id ? "Hide details" : "Details"}
+                </button>
+                <button class="danger" onClick={() => onDelete(p)}>Delete</button>
+              </div>
+            </div>
+            {expanded === p.id && (
+              <div class="profile-details">
+                <label>
+                  Pinned files
+                  <textarea
+                    aria-label={`Pinned files for ${p.name}`}
+                    defaultValue={p.pinnedFilePaths.join("\n")}
+                    onBlur={(e) => onUpdatePinnedFiles(p, (e.target as HTMLTextAreaElement).value)}
+                    placeholder={"resume.md\njob-description.md\nnotes/architecture.pdf"}
+                  />
+                </label>
+                <p class="muted">One relative path per line. Example: <code>resume.md</code> or <code>docs/jd.pdf</code>.</p>
+                <TestRetrievalPanel profileId={p.id} />
+              </div>
+            )}
+          </li>
         ))}
       </ul>
     </div>

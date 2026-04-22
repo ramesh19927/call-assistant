@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { Overlay } from "./Overlay";
-import { mountOverlay, getOverlayRoot } from "./mount";
+import { mountOverlay, getOverlayRoot, unmountOverlay } from "./mount";
 
 interface TranscriptLine { speaker: "other" | "me"; text: string }
 
@@ -24,6 +24,10 @@ let state: State = {
 let onAnswerCb: (() => void) | null = null;
 
 function draw() {
+  if (!shouldRenderOverlay()) {
+    unmountOverlay();
+    return;
+  }
   mountOverlay();
   const root = getOverlayRoot();
   if (!root) return;
@@ -36,6 +40,14 @@ function draw() {
     />,
     root
   );
+}
+
+function shouldRenderOverlay(): boolean {
+  return state.status !== "idle"
+    || Boolean(state.interim)
+    || Boolean(state.answer)
+    || state.history.length > 0
+    || state.transcriptLog.length > 0;
 }
 
 export function update(patch: Partial<State>) {

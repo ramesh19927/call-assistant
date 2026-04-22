@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/preact";
 import { test, expect, vi, beforeEach } from "vitest";
 import { ProfilesPane } from "~/options/ProfilesPane";
-import { listProfiles } from "~/lib/profiles/profiles";
+import { getActiveProfileId, listProfiles } from "~/lib/profiles/profiles";
 import { _resetForTests } from "~/lib/storage/db";
 
 beforeEach(async () => {
@@ -36,6 +36,26 @@ test("picking a folder records the handle for the profile", async () => {
   const pickButton = await screen.findByRole("button", { name: /pick folder/i });
   fireEvent.click(pickButton);
   expect((window as any).showDirectoryPicker).toHaveBeenCalled();
+});
+
+test("first profile becomes active and pinned files can be edited", async () => {
+  render(<ProfilesPane />);
+  fireEvent.click(screen.getByRole("button", { name: /new profile/i }));
+  fireEvent.input(screen.getByLabelText(/name/i), { target: { value: "Architect" } });
+  fireEvent.click(screen.getByRole("button", { name: /save/i }));
+
+  await screen.findByDisplayValue("Architect");
+  await waitFor(async () => expect(await getActiveProfileId()).toBeTruthy());
+
+  fireEvent.click(screen.getByRole("button", { name: /details/i }));
+  const pinned = await screen.findByLabelText(/pinned files for architect/i);
+  fireEvent.input(pinned, { target: { value: "resume.md\nnotes/jd.md" } });
+  fireEvent.blur(pinned);
+
+  await waitFor(async () => {
+    const profiles = await listProfiles();
+    expect(profiles[0]?.pinnedFilePaths).toEqual(["resume.md", "notes/jd.md"]);
+  });
 });
 
 test("deleting a profile removes it from the list", async () => {

@@ -8,8 +8,6 @@ import {
 
 console.log("[call-assistant] content script mounted on", location.host);
 
-setStatus("idle");
-
 // Rolling buffer of final transcript lines for answer context
 const recentLines: Array<{ speaker: "other" | "me"; text: string }> = [];
 

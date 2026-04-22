@@ -5,9 +5,18 @@ nav { display: flex; gap: 8px; border-bottom: 1px solid #ccc; margin-bottom: 16p
 nav button { background: transparent; border: 0; padding: 8px 12px; cursor: pointer; }
 nav button.active { border-bottom: 2px solid #4c6ef5; font-weight: 600; }
 .pane label { display: block; margin: 12px 0; }
-.pane input { display: block; width: 100%; padding: 6px 8px; font-family: monospace; }
+.pane input, .pane textarea, .pane select { display: block; width: 100%; padding: 6px 8px; font-family: monospace; }
+.pane textarea { min-height: 88px; resize: vertical; }
 .muted { color: #777; font-size: 13px; }
 .ok { color: #2b8a3e; margin-left: 8px; }
 .list { list-style: none; padding: 0; }
-.list li { padding: 8px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+.list li { padding: 8px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 6px; }
 .danger { color: #c92a2a; }
+.profile-item { display: flex; flex-direction: column; gap: 12px; }
+.profile-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.profile-main { display: flex; flex: 1; align-items: center; gap: 12px; }
+.profile-main input[type="text"], .profile-main input:not([type]) { flex: 1; }
+.profile-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.profile-details { border-top: 1px solid #ddd; padding-top: 12px; }
+.active-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
+.active-toggle input { width: auto; margin: 0; }

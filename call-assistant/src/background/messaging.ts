@@ -21,15 +21,20 @@ async function handle(msg: any, sender: chrome.runtime.MessageSender, reply: (r:
     current.on("answer", (e) => broadcast(currentTabId, { type: "answer-event", event: e }));
     current.on("transcript", (t) => broadcast(currentTabId, { type: "transcript", speaker: t.speaker, text: t.text, isFinal: t.isFinal }));
     await current.startCall(msg.platform ?? "");
-    let streamId: string | undefined;
-    if (tabId !== undefined) {
-      streamId = await new Promise<string | undefined>((resolve) => {
-        chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }, (id) => {
-          resolve(chrome.runtime.lastError || !id ? undefined : id);
-        });
-      });
+    if (tabId === undefined) {
+      reply({ type: "status", state: "error", message: "Call tab not found" });
+      return;
     }
-    reply({ ok: true, streamId });
+    try {
+      await startCapture(tabId);
+      reply({ type: "status", state: "live" });
+    } catch (error) {
+      await stopCapture().catch(console.error);
+      current?.endCall();
+      current = null;
+      currentTabId = undefined;
+      reply({ type: "status", state: "error", message: (error as Error).message });
+    }
     return;
   }
   if (msg?.type === "call-ended") {
@@ -37,12 +42,12 @@ async function handle(msg: any, sender: chrome.runtime.MessageSender, reply: (r:
     current?.endCall();
     current = null;
     currentTabId = undefined;
-    reply({ ok: true });
+    reply({ type: "status", state: "idle" });
     return;
   }
   if (msg?.type === "hotkey-pressed") {
     current?.handleHotkey();
-    reply({ ok: true });
+    reply({ type: "status", state: "answering" });
     return;
   }
   if (msg?.type === "direct-answer") {
@@ -56,7 +61,7 @@ async function handle(msg: any, sender: chrome.runtime.MessageSender, reply: (r:
         broadcast(currentTabId, { type: "answer-event", event: { type: "error", message: (e as Error).message } });
       }
     })();
-    reply({ ok: true });
+    reply({ type: "status", state: "answering" });
     return;
   }
   if ((msg?.type === "offscreen-transcript" || msg?.type === "content-transcript") && current) {
@@ -64,7 +69,7 @@ async function handle(msg: any, sender: chrome.runtime.MessageSender, reply: (r:
       ? { speaker: msg.speaker, text: msg.text, isFinal: msg.isFinal }
       : msg.transcript;
     current.handleTranscript(t);
-    reply({ ok: true });
+    reply({ type: "status", state: "live" });
     return;
   }
 }

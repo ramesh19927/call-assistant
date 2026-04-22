@@ -18,31 +18,37 @@ chrome.runtime.onMessage.addListener((msg, _s, reply) => {
 });
 
 async function start(streamId: string) {
-  dg = await openDeepgram({
-    onTranscript: (t) => chrome.runtime.sendMessage({ type: "offscreen-transcript", transcript: t }).catch(() => {}),
-    onClose: () => { dg = null; },
-    onError: (e) => console.error("[offscreen] Deepgram error", e),
-  });
+  try {
+    tabStream = await (navigator.mediaDevices as any).getUserMedia({
+      audio: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: streamId } },
+    });
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
-  tabStream = await (navigator.mediaDevices as any).getUserMedia({
-    audio: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: streamId } },
-  });
-  micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    dg = await openDeepgram({
+      channelCount: 2,
+      onTranscript: (t) => chrome.runtime.sendMessage({ type: "offscreen-transcript", transcript: t }).catch(() => {}),
+      onClose: () => { dg = null; },
+      onError: (e) => console.error("[offscreen] Deepgram error", e),
+    });
 
-  sinkAudio = new Audio();
-  sinkAudio.srcObject = tabStream;
-  void sinkAudio.play();
+    sinkAudio = new Audio();
+    sinkAudio.srcObject = tabStream;
+    void sinkAudio.play();
 
-  ctx = new AudioContext({ sampleRate: 48000 });
-  await ctx.audioWorklet.addModule(chrome.runtime.getURL("src/offscreen/pcm-worklet.ts"));
+    ctx = new AudioContext({ sampleRate: 48000 });
+    await ctx.audioWorklet.addModule(chrome.runtime.getURL("src/offscreen/pcm-worklet.ts"));
 
-  const tabSrc = ctx.createMediaStreamSource(tabStream);
-  const micSrc = ctx.createMediaStreamSource(micStream);
-  const node = new AudioWorkletNode(ctx, "pcm-encoder", { numberOfInputs: 2 });
-  tabSrc.connect(node, 0, 0);
-  micSrc.connect(node, 0, 1);
+    const tabSrc = ctx.createMediaStreamSource(tabStream);
+    const micSrc = ctx.createMediaStreamSource(micStream);
+    const node = new AudioWorkletNode(ctx, "pcm-encoder", { numberOfInputs: 2 });
+    tabSrc.connect(node, 0, 0);
+    micSrc.connect(node, 0, 1);
 
-  node.port.onmessage = (ev) => { dg?.sendPcm(ev.data); };
+    node.port.onmessage = (ev) => { dg?.sendPcm(ev.data); };
+  } catch (error) {
+    stop();
+    throw error;
+  }
 }
 
 function stop() {

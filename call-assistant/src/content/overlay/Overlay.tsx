@@ -1,5 +1,6 @@
 import { useRef, useEffect } from "preact/hooks";
 import { StatusDot } from "./StatusDot";
+import { History } from "./History";
 
 interface TranscriptLine { speaker: "other" | "me"; text: string }
 
@@ -52,10 +53,7 @@ export function Overlay({
       )}
 
       <div class="transcript-log" ref={logRef}>
-        {[...history.flatMap(h => [
-          { speaker: "other" as const, text: h.q },
-          { speaker: "me" as const, text: "✓ Answered" },
-        ]), ...transcriptLog].map((line, i) => (
+        {transcriptLog.map((line, i) => (
           <div key={i} class={`line line-${line.speaker}`}>
             <span class="speaker">{line.speaker === "other" ? "Them" : "You"}</span>
             {line.text}
@@ -63,6 +61,8 @@ export function Overlay({
         ))}
         {interim && <div class="line-interim">{interim}</div>}
       </div>
+
+      <History items={history} />
     </div>
   );
 }

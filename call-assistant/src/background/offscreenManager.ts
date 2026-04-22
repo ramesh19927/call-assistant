@@ -1,3 +1,9 @@
+import {
+  hasCaptureArmForTab,
+  getCaptureArmMessage,
+  normalizeCaptureErrorMessage,
+} from "./capturePermission";
+
 const OFFSCREEN_ABS_URL = new URL("../offscreen/index.html", import.meta.url).href;
 
 function offscreenRelativeUrl(): string {
@@ -29,11 +35,14 @@ async function sendCmd(cmd: "start" | "stop", streamId?: string): Promise<void> 
 }
 
 export async function startCapture(tabId: number): Promise<void> {
+  if (!hasCaptureArmForTab(tabId)) {
+    throw new Error(getCaptureArmMessage());
+  }
   await ensureDocument();
   const streamId = await new Promise<string>((resolve, reject) => {
     chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }, (id) => {
       const err = chrome.runtime.lastError;
-      if (err || !id) reject(new Error(err?.message ?? "no stream id"));
+      if (err || !id) reject(new Error(normalizeCaptureErrorMessage(err?.message ?? "no stream id")));
       else resolve(id);
     });
   });

@@ -11,6 +11,7 @@ export type FromContent =
 export type FromBackground =
   | { type: "transcript"; speaker: "other" | "me"; text: string; isFinal: boolean }
   | { type: "answer-event"; event: AnswerEvent }
+  | { type: "capture-armed" }
   | { type: "status"; state: "idle" | "ready" | "live" | "answering" | "searching" | "error"; message?: string };
 
 export function sendToBackground(msg: FromContent): Promise<FromBackground | undefined> {

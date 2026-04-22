@@ -1,4 +1,5 @@
 import { observeCallState } from "./call-detection";
+import type { Platform, CallState } from "./call-detection/types";
 import { installHotkey } from "./hotkey";
 import { sendToBackground, onMessageFromBackground } from "./messaging";
 import {
@@ -18,24 +19,32 @@ function triggerAnswer() {
 registerAnswerCallback(triggerAnswer);
 
 let activePlatform: string | null = null;
+let detectedPlatform: Platform = null;
+let detectedState: CallState = "none";
+
+function startCall(platform: string) {
+  activePlatform = platform;
+  sendToBackground({ type: "call-started", platform })
+    .then((reply: any) => {
+      if (reply?.type === "status" && reply.state === "error") {
+        activePlatform = null;
+        update({ status: "error", answer: reply.message ?? "Call capture failed to start" });
+        return;
+      }
+      recentLines.length = 0;
+      resetOverlayState("live");
+    })
+    .catch((error) => {
+      activePlatform = null;
+      update({ status: "error", answer: (error as Error).message });
+    });
+}
 
 observeCallState(({ platform, state }) => {
+  detectedPlatform = platform;
+  detectedState = state;
   if (state === "in-call" && platform && platform !== activePlatform) {
-    activePlatform = platform;
-    sendToBackground({ type: "call-started", platform })
-      .then((reply: any) => {
-        if (reply?.type === "status" && reply.state === "error") {
-          activePlatform = null;
-          update({ status: "error", answer: reply.message ?? "Call capture failed to start" });
-          return;
-        }
-        recentLines.length = 0;
-        resetOverlayState("live");
-      })
-      .catch((error) => {
-        activePlatform = null;
-        update({ status: "error", answer: (error as Error).message });
-      });
+    startCall(platform);
   } else if (state !== "in-call" && activePlatform) {
     activePlatform = null;
     sendToBackground({ type: "call-ended" });
@@ -47,6 +56,13 @@ observeCallState(({ platform, state }) => {
 installHotkey(triggerAnswer);
 
 onMessageFromBackground((msg) => {
+  if (msg.type === "capture-armed") {
+    if (detectedState === "in-call" && detectedPlatform && !activePlatform) {
+      startCall(detectedPlatform);
+    }
+    return;
+  }
+
   if (msg.type === "transcript") {
     if (msg.isFinal) {
       recentLines.push({ speaker: msg.speaker, text: msg.text });

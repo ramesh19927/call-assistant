@@ -1,5 +1,6 @@
 import { test, expect, vi, beforeEach } from "vitest";
 import { startCapture, stopCapture, _resetForTests } from "~/background/offscreenManager";
+import { armCaptureForTab, _resetCaptureArmForTests } from "~/background/capturePermission";
 
 type Cmd = { type: string; cmd?: string; streamId?: string };
 
@@ -10,6 +11,7 @@ let closeCalls: number;
 
 beforeEach(() => {
   _resetForTests();
+  _resetCaptureArmForTests();
   sent = [];
   hasDoc = false;
   created = [];
@@ -35,6 +37,7 @@ beforeEach(() => {
 });
 
 test("startCapture creates offscreen doc, gets stream id, and sends start cmd", async () => {
+  armCaptureForTab(42);
   await startCapture(42);
   expect(created).toHaveLength(1);
   expect(created[0]!.reasons).toEqual(["USER_MEDIA"]);
@@ -43,12 +46,14 @@ test("startCapture creates offscreen doc, gets stream id, and sends start cmd", 
 
 test("startCapture reuses existing offscreen doc when already present", async () => {
   hasDoc = true;
+  armCaptureForTab(42);
   await startCapture(42);
   expect(created).toHaveLength(0);
   expect(sent[0]?.cmd).toBe("start");
 });
 
 test("stopCapture sends stop cmd and closes doc when started", async () => {
+  armCaptureForTab(42);
   await startCapture(42);
   sent.length = 0;
   await stopCapture();
@@ -63,12 +68,17 @@ test("stopCapture is a no-op when never started", async () => {
 });
 
 test("startCapture rejects when tabCapture returns no stream id", async () => {
+  armCaptureForTab(42);
   (globalThis as any).chrome.tabCapture.getMediaStreamId = (
     _opts: any,
     cb: (id?: string) => void,
   ) => {
-    (globalThis as any).chrome.runtime.lastError = { message: "tab not capturable" };
+    (globalThis as any).chrome.runtime.lastError = { message: "Extension has not been invoked for the current page (see activeTab permission). Chrome pages cannot be captured." };
     cb(undefined);
   };
-  await expect(startCapture(42)).rejects.toThrow(/tab not capturable/);
+  await expect(startCapture(42)).rejects.toThrow(/click the call assistant extension icon/i);
+});
+
+test("startCapture rejects with guidance when the tab has not been armed", async () => {
+  await expect(startCapture(42)).rejects.toThrow(/click the call assistant extension icon/i);
 });
